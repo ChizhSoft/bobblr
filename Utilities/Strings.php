@@ -262,7 +262,9 @@ class Strings
         }
         foreach(iterator_to_array($dom->getElementsByTagName('*')) as $element){
             $trimmed_value = trim($element->nodeValue);
-            if(!in_array($element->nodeName, ['img', 'video', 'iframe', 'audio']) && $element->childNodes->length === 0 || $element->firstChild->nodeName === '#text' && $element->childNodes->length === 1 && empty($trimmed_value)){
+            $childCount = $element->childNodes->length;
+            if (($childCount === 0 && !in_array($element->nodeName, ['img', 'video', 'iframe', 'audio'], true))
+                || ($childCount === 1 && $element->firstChild->nodeName === '#text' && empty($trimmed_value))) {
                 $element->parentNode->removeChild($element);
             }else if($element->nodeName == 'iframe'){
                 if($element->hasAttributes()){
