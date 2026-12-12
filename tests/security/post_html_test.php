@@ -11,6 +11,21 @@ require dirname(__DIR__, 2).'/Utilities/Strings.php';
 $strings = new \Utilities\Strings();
 $errors = [];
 
+// A media element without a first child must still reach attribute filtering.
+set_error_handler(static function (int $severity, string $message) use (&$errors): bool {
+    $errors[] = $message;
+    return true;
+}, E_WARNING);
+try {
+    $childless = $strings->prepare_post_text('<p></p><img src="/uploads/leaf.png" onload="bad()"><b> </b>');
+} finally {
+    restore_error_handler();
+}
+if (!str_contains($childless, 'src="http://bobblr.test/uploads/leaf.png"')
+    || str_contains($childless, 'onload') || str_contains($childless, '<p>') || str_contains($childless, '<b>')) {
+    $errors[] = 'unexpected handling of childless media or empty text elements';
+}
+
 $badLink = $strings->prepare_post_text('<p><a href="JaVaScRiPt:alert(1)">hello</a></p>');
 if (stripos($badLink, 'javascript:') !== false) {
     $errors[] = 'javascript: href was retained';
@@ -49,4 +64,4 @@ if ($errors !== []) {
     }
     exit(1);
 }
-echo "6 post HTML checks passed.\n";
+echo "7 post HTML checks passed.\n";
