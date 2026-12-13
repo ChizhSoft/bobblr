@@ -21,10 +21,23 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: dom, mbstring, gd, fileinfo, exif
+          extensions: dom, mbstring, gd, fileinfo, exif, pdo_sqlite
           coverage: none
       - name: PHP syntax checks
         run: |
+          php -l bootstrap.php
+          php -l Utilities/Access.php
+          php -l Utilities/Router.php
+          php -l Web/routes.php
+          php -l Web/public/index.php
+          php -l Web/Models/Sessions.php
+          php -l Web/Models/Messages.php
+          php -l Web/Models/Inbox.php
+          php -l Web/Models/User.php
+          php -l Web/Presenters/EmailVerificationPresenter.php
+          php -l Web/Presenters/PublicAPIPresenter.php
+          php -l Web/Presenters/ZhabblerAPIPresenter.php
+          php -l tests/security/access_test.php
           php -l Utilities/Strings.php
           php -l Utilities/Files.php
           php -l Web/Models/Posts.php
@@ -38,3 +51,4 @@ jobs:
           php tests/security/local_upload_path_test.php
           php tests/security/upload_policy_test.php
           php tests/security/post_html_test.php
+          php tests/security/access_test.php

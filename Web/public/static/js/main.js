@@ -507,7 +507,7 @@ class Zhabbler{
         });
     }
     removeSessions(){
-        $.get("/api/Sessions/removeSessions", function(){
+        $.post("/api/Sessions/removeSessions", function(){
             goToPage("/login");
         });
     }

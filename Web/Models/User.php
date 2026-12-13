@@ -42,6 +42,10 @@ class User
         $reason = (new Strings())->convert($reason);
         $who = $GLOBALS['db']->fetch("SELECT * FROM users WHERE nickname = ?", $nickname);
         if($user->admin == 1 && $who->userID != $user->userID){
+            if ($who->reason === '' && $reason === '') {
+                \Utilities\Access::deny(403);
+            }
+            (new Sessions())->removeSessions($who->token);
             if($who->reason == ''){
                 $GLOBALS['db']->query("UPDATE users SET reason = ? WHERE token = ?", $reason, $who->token);
             }else{
@@ -127,8 +131,8 @@ class User
         $result = ["error" => null];
         if(!empty($GLOBALS['config']['smtp']['host']) && !empty($GLOBALS['config']['smtp']['username']) && !empty($GLOBALS['config']['smtp']['email']) && !empty($GLOBALS['config']['smtp']['password'])){
             if(!(new Strings())->is_empty($email)){
-                if($GLOBALS['db']->query("SELECT * FROM users WHERE email = ? AND activated = 1", $email)->getRowCount() > 0){
-                    $user = $GLOBALS['db']->fetch("SELECT * FROM users WHERE email = ?", $email);
+                $user = $GLOBALS['db']->fetch("SELECT * FROM users WHERE email = ?", $email);
+                if ($user && \Utilities\Access::active($user)) {
                     (new Emails())->createEmail(1, $user->userID);
                 }
                 $result = ["warning" => $this->locale["password_reset_email_sent"]];
@@ -136,7 +140,7 @@ class User
                 $result = ["error" => $this->locale["some_fields_are_empty"]];
             }
         }else{
-            $result = ["error" => "SMTP is not set. Check your configuration file."];
+            \Utilities\Access::deny(403);
         }
         die(json_encode($result));
     }
@@ -147,7 +151,7 @@ class User
         $result = ["error" => null];
         if((new Emails())->checkEmailExistence(1, $code)){
             $email = (new Emails())->getEmail(1, $code);
-            if($email->activated == 1){
+            if(\Utilities\Access::active($email)){
                 if($password == $repassword){
                     if(!(new Strings())->is_empty($password)){
                         if(strlen($password) < 8){
@@ -165,7 +169,7 @@ class User
                     $result = ["error" => $this->locale["passwords_doesnt_match"]];
                 }
             }else{
-                $result = ["error" => "Account is not activated."];
+                \Utilities\Access::deny(403);
             }
         }else{
             $result = ["error" => $this->locale["email_code_error"]];
@@ -244,6 +248,9 @@ class User
 
     public function get_user_by_token(string $token, bool $showEvenBanned = false): Nette\Database\Row
     {
+        if (($GLOBALS['actor']->token ?? null) === $token) {
+            return $GLOBALS['actor'];
+        }
         if(!$showEvenBanned){
             return $GLOBALS['db']->fetch("SELECT * FROM users WHERE token = ? AND reason = ''", $token);
         }else{
@@ -356,41 +363,23 @@ class User
         die(json_encode($result));
     }
 
-    public function login(string $email, string $password, bool $json_answer = false): void
+    public function login(string $email, string $password): void
     {
         header('Content-Type: application/json');
-        $result = ["error" => NULL];
-        if(!(new Strings())->is_empty($email) && !(new Strings())->is_empty($password)){
-            if($GLOBALS['db']->query("SELECT * FROM users WHERE email = ?", $email)->getRowCount() > 0){
-                $tempUser = $GLOBALS['db']->fetch("SELECT * FROM users WHERE email = ?", $email);
-                if(password_verify($password, $tempUser->password)){
-                    if($tempUser->activated != 1 && $json_answer){
-                        $result = ["warning" => $this->locale['need_to_verify_email']];
-                    }else if(!empty($tempUser->reason)){
-                        $result = ["warning" => $this->locale['login_error_banned_user'].$tempUser->reason];
-                    }else{
-                        $session = (new Sessions())->create($tempUser->token);
-                        if($session != "ERROR"){
-                            (new Notifications())->addNotify(4, $tempUser->token, $tempUser->userID, "/settings/account");
-                            if($json_answer){
-                                $result = ["error" => NULL, "session" => $session];
-                            }else{
-                                setcookie("zhabbler_session", $session, time()+7000000, "/");
-                            }
-                        }else{
-                            $result = ["error" => "Error with session"];
-                        }
-                    }
-                }else{
-                    $result = ["error" => $this->locale['incorrect_password']];
-                }
-            }else{
-                $result = ["error" => $this->locale['user_does_not_exists']];
-            }
-        }else{
-            $result = ["error" => $this->locale['some_fields_are_empty']];
+        $user = $GLOBALS['db']->fetch("SELECT * FROM users WHERE email = ?", $email);
+        if (!$user || !password_verify($password, $user->password)) {
+            \Utilities\Access::deny(401);
         }
-        die(json_encode($result));
+        if (!\Utilities\Access::active($user)) {
+            \Utilities\Access::deny(403);
+        }
+        $session = (new Sessions())->create($user->token);
+        if ($session === "ERROR") {
+            \Utilities\Access::deny(403);
+        }
+        (new Notifications())->addNotify(4, $user->token, $user->userID, "/settings/account");
+        setcookie("zhabbler_session", $session, time()+7000000, "/");
+        die(json_encode(["error" => null]));
     }
 
     public function register(string $name, string $nickname, string $email, string $password, bool $ignore_config = false): void

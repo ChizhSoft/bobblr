@@ -109,14 +109,17 @@ class Messages
         header('Content-Type: application/json');
         $user = (new User())->get_user_by_token($token);
         $profile = (new User())->get_user_by_id($to);
+        if (!\Utilities\Access::active($profile)) {
+            \Utilities\Access::deny(403);
+        }
         if($user->activated == 1 && $profile->activated == 1){
             $result = ["error" => null];
-            if(!$this->check_conversation_existence($token, $to)){
-                $this->new_conversation($token, $to);
-            }else{
-                $this->update_conversation($token, $to);
-            }
             if($this->allowed_to_write_msgs($token, $to)){
+                if(!$this->check_conversation_existence($token, $to)){
+                    $this->new_conversation($token, $to);
+                }else{
+                    $this->update_conversation($token, $to);
+                }
                 $conversation = $this->get_conversation($token, $to);
                 $message = (new Strings())->convert($message);
                 if(!(new Strings())->is_empty($GLOBALS['config']['application']['encryption_key'])){
@@ -137,7 +140,7 @@ class Messages
                     $result = ["error" => "encryption key is empty"];
                 }
             }else{
-                $result = ["error" => "not allowed to write msgs to this user"];
+                \Utilities\Access::deny(403);
             }
             die(json_encode($result));
         }
@@ -161,6 +164,9 @@ class Messages
     {
         $user = (new User())->get_user_by_token($token);
         $profile = (new User())->get_user_by_nickname($to);
+        if (!\Utilities\Access::active($profile)) {
+            \Utilities\Access::deny(403);
+        }
         if($user->activated == 1 && $profile->activated == 1){
             if($this->allowed_to_write_msgs($token, $profile->userID)){
                 $image = (new Files())->upload_image($token, $file, false);
@@ -178,7 +184,7 @@ class Messages
                     "messageReaded" => ($user->userID == $profile->userID ? 1 : 0)
                 ]);
             }else{
-                header($_SERVER['SERVER_PROTOCOL'] . ' 500 Internal Server Error', true, 500);
+                \Utilities\Access::deny(403);
             }
         }
     }
