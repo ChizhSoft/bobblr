@@ -28,6 +28,7 @@ class Notifications
                 "notificationBy" => $user->userID,
                 "notificationTo" => $to,
                 "notificationLink" => $link,
+                "notificationReaded" => 0,
                 "notificationAdded" => date("Y-m-d H:i:s")
             ]);
         }else{
@@ -38,6 +39,7 @@ class Notifications
                         "notificationBy" => $user->userID,
                         "notificationTo" => $to,
                         "notificationLink" => $link,
+                        "notificationReaded" => 0,
                         "notificationAdded" => date("Y-m-d H:i:s")
                     ]);
                 }

@@ -68,8 +68,8 @@ class Settings{
                         goToPage("/settings/profile");
                     }
                     $(".profile_main_pics_pfp .profile_main_pics_pfp_loader").remove();
-                }).fail(function(data){
-                    zhabbler.addError(locale['something_went_wrong']);
+                }).fail(function(xhr){
+                    requestFailed(xhr);
                 });
             });
             $(".popup:first").remove();
@@ -136,8 +136,8 @@ class Settings{
                         goToPage("/settings/profile");
                     }
                     $(".profile_main_pics_cover .profile_main_pics_pfp_loader").remove();
-                }).fail(function(data){
-                    zhabbler.addError(locale['something_went_wrong']);
+                }).fail(function(xhr){
+                    requestFailed(xhr);
                 });
             });
             $(".popup:first").remove();

@@ -1,23 +1,22 @@
 <?php declare(strict_types=1);
 namespace Web\Presenters;
-use Web\Models\User;
-use Web\Models\Sessions;
-use Nette;
+use Utilities\Access;
 
 final class EmailVerificationPresenter
 {
     public function load(array $params = []): void
     {
-        if(!isset($_COOKIE['zhabbler_session'])){
-            if($GLOBALS['db']->query("SELECT * FROM emails WHERE emailType = 0 AND emailCode = ?", $params['code'])->getRowCount() > 0){
-                $email = $GLOBALS['db']->fetch("SELECT * FROM emails WHERE emailType = 0 AND emailCode = ?", $params['code']);
-                $GLOBALS['db']->query("UPDATE users SET activated = 1 WHERE userID = ?", $email->emailFor);
-                $user = (new User())->get_user_by_id($email->emailFor);
-                setcookie("zhabbler_session", (new Sessions())->create($user->token), time()+7000000, "/");
-            }
+        $db = $GLOBALS['db'];
+        $email = $db->fetch('SELECT emailCode, emailFor, activated, reason FROM emails JOIN users ON userID = emailFor WHERE emailType = 0 AND emailCode = ?', $params['code']);
+        if (!$email || !hash_equals($email->emailCode, $params['code']) ||
+            $email->reason !== '' || (int) $email->activated !== 0) {
+            Access::deny(403);
         }
-        header("Location: /");
-        die;
+        // A verification link must not function as a reusable login credential.
+        $db->query("UPDATE users SET activated = 1 WHERE userID = ? AND activated = 0 AND reason = ''", $email->emailFor);
+        $db->query("DELETE FROM emails WHERE emailType = 0 AND emailFor = ?", $email->emailFor);
+        header("Location: /login");
+        exit;
     }
 }
 (new EmailVerificationPresenter())->load($params);
