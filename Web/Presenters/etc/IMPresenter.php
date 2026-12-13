@@ -20,7 +20,7 @@ final class IMPresenter
         if(isset($_COOKIE['zhabbler_session'])){
             $session = (new Sessions())->get_session($_COOKIE['zhabbler_session']);
             $user = (new User())->get_user_by_token($session->sessionToken);
-            $profile = (new User())->get_user_by_nickname($_POST['nickname']);
+            $profile = (new User())->requireActiveProfile($_POST['nickname'] ?? null);
             $params += ["user" => $user, "profile" => $profile];
             $this->latte->render($_SERVER['DOCUMENT_ROOT']."/Web/etc/im.latte", $params);
         }else{

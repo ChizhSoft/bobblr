@@ -292,10 +292,22 @@ class User
         die(json_encode($result));
     }
 
-    public function get_user_by_nickname_json(string $nickname): void
+    public function requireActiveProfile(mixed $nickname): Nette\Database\Row
+    {
+        if (!is_string($nickname) || trim($nickname) === '') {
+            \Utilities\Access::deny(403);
+        }
+        $matches = $GLOBALS['db']->fetchAll('SELECT * FROM users WHERE nickname = ? LIMIT 2', $nickname);
+        if (count($matches) !== 1 || !\Utilities\Access::active($matches[0])) {
+            \Utilities\Access::deny(403);
+        }
+        return $matches[0];
+    }
+
+    public function get_user_by_nickname_json(mixed $nickname): void
     {
         header('Content-Type: application/json');
-        $user = $this->get_user_by_nickname($nickname);
+        $user = $this->requireActiveProfile($nickname);
         $result = ["profileImage" => $user->profileImage, "profileCover" => $user->profileCover, "nickname" => $user->nickname, "name" => $user->name, "biography" => $user->biography];
         die(json_encode($result));
     }

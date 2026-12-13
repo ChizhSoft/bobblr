@@ -1,13 +1,46 @@
 var page_id = 0;
 var locale = null;
 var user = null;
-$.post("/api/Localization/get_string", function(data){
+const localization = $.post("/api/Localization/get_string", function(data){
     locale = data;
     zhabbler.loadPreloaders();
 });
-$.post("/api/User/get_user_details", function(data){
+// This optional probe also runs on the public login page.
+$.ajax({url: "/api/User/get_user_details", type: "POST", global: false}).done(function(data){
     user = data;
 });
+
+function accessErrorKey(status, path) {
+    if (status === 401) {
+        return path === "/api/Account/login" ? "access_credentials" : "access_login";
+    }
+    if (status === 403) {
+        if (path === "/api/Account/login") return "access_login_denied";
+        if (path === "/etc/im" || path === "/api/User/get_user_by_nickname" ||
+            ["/api/Messages/send_image", "/api/Messages/send_message", "/api/Messages/get_messages",
+             "/api/Messages/check_is_there_an_unread_msgs"].includes(path)) return "access_recipient";
+        return "access_denied";
+    }
+    return null;
+}
+
+$(document).on("ajaxError", function(event, xhr, settings) {
+    const url = new URL(settings.url, window.location.href);
+    if (url.origin !== window.location.origin) return;
+    const key = accessErrorKey(xhr.status, url.pathname);
+    if (key) {
+        localization.always(function() {
+            zhabbler.addError(locale?.[key] || "Access denied.");
+        });
+    }
+});
+
+function requestFailed(xhr) {
+    // The global handler provides the localized 401/403 notification.
+    if (xhr.status !== 401 && xhr.status !== 403) {
+        zhabbler.addError(locale?.something_went_wrong || "Request failed.");
+    }
+}
 $(document).ready(function(){
     if($(window).width() > 980){
         var prevScrollpos = window.pageYOffset;
@@ -326,8 +359,8 @@ $(document).ready(function(){
                         }
                     }
                 }
-            }).fail(function(){
-                zhabbler.addError(locale["something_went_wrong"]);
+            }).fail(function(xhr){
+                requestFailed(xhr);
                 form.find("button[type=submit]").prop("disabled", false);
                 form.find("button[type=submit] .new_btn_loader").remove();
             });
@@ -810,7 +843,7 @@ class Zhabbler{
         if($(".errors").length == 0){
             $("#app").prepend("<div class='errors'></div>");
         }
-        $(".errors").append(`<div class="error"><i class='bx bxs-error-circle'></i><span>${val}</span></div>`);
+        $(".errors").append($(`<div class="error"><i class='bx bxs-error-circle'></i></div>`).append($("<span>").text(String(val))));
         setTimeout(() => {
             $(".error:first").fadeOut(200);
             setTimeout(() => {
@@ -825,7 +858,7 @@ class Zhabbler{
         if($(".errors").length == 0){
             $("#app").prepend("<div class='errors'></div>");
         }
-        $(".errors").append(`<div class="error error-warn"><i class='bx bxs-error'></i><span>${val}</span></div>`);
+        $(".errors").append($(`<div class="error error-warn"><i class='bx bxs-error'></i></div>`).append($("<span>").text(String(val))));
         setTimeout(() => {
             $(".error:first").fadeOut(200);
             setTimeout(() => {
@@ -840,7 +873,7 @@ class Zhabbler{
         if($(".errors").length == 0){
             $("#app").prepend("<div class='errors'></div>");
         }
-        $(".errors").append(`<div class="error error-success"><i class='bx bxs-check-circle' ></i><span>${val}</span></div>`);
+        $(".errors").append($(`<div class="error error-success"><i class='bx bxs-check-circle' ></i></div>`).append($("<span>").text(String(val))));
         setTimeout(() => {
             $(".error:first").fadeOut(200);
             setTimeout(() => {

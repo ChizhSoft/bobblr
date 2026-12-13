@@ -32,11 +32,13 @@ namespace {
                     activated INTEGER, reason, admin INTEGER, whoCanWriteMsgs INTEGER,
                     email, password, profileImage, profileCover, name, biography);
                 CREATE TABLE sessions(sessionID INTEGER PRIMARY KEY, sessionToken, sessionIdent TEXT COLLATE NOCASE, sessionIP, sessionUA);
+                CREATE TABLE conversations(conversationID INTEGER PRIMARY KEY, conversationBy INTEGER, conversationTo INTEGER);
+                INSERT INTO conversations VALUES (1,1,4),(2,1,5),(3,1,99);
                 CREATE TABLE drafts(draftID INTEGER PRIMARY KEY, draftBy INTEGER, draftAnsweredTo);
                 CREATE TABLE messages(messageID INTEGER PRIMARY KEY, messageBy INTEGER, messageTo INTEGER, messageImage);
                 CREATE TABLE questions(questionID INTEGER PRIMARY KEY, questionUniqueID, questionTo INTEGER);
                 CREATE TABLE inbox(inboxID INTEGER PRIMARY KEY, inboxTo INTEGER);
-                CREATE TABLE notifications(notificationCausedBy, notificationBy, notificationTo, notificationLink, notificationAdded);
+                CREATE TABLE notifications(notificationReaded INTEGER NOT NULL, notificationCausedBy, notificationBy, notificationTo, notificationLink, notificationAdded);
                 CREATE TABLE emails(emailType INTEGER, emailCode, emailFor INTEGER);
                 INSERT INTO emails VALUES (0, 'activate', 5), (0, 'denied', 4), (0, 'used', 1);
                 INSERT INTO drafts VALUES (10, 2, ''), (11, 1, 'private');
@@ -208,5 +210,16 @@ namespace {
         check('/api/Account/login', '', $status, post: ['email'=>"$name@example.invalid",'password'=>'fixture-only'],
             writes: $status === 200 ? 2 : 0);
     }
+    foreach (['missing', 'blocked', 'pending', '', null, ['bad']] as $to) {
+        foreach (['send_message', 'send_image', 'get_messages', 'check_is_there_an_unread_msgs'] as $operation) {
+            check('/api/Messages/'.$operation, 'a', 403, post: ['to'=>$to, 'message'=>'test'], body: '{"error":"Forbidden"}');
+        }
+        check('/etc/im', 'a', 403, post: ['nickname'=>$to]);
+        check('/api/User/get_user_by_nickname', 'a', 403, post: ['nickname'=>$to]);
+    }
+    check('/etc/im', '', 401);
+    check('/api/User/get_user_by_nickname', 'a', 200, post: ['nickname'=>'bob'], body: '"nickname":"bob"');
+    check('/api/Messages/get_conversations', 'a', 200, 'GET', body: '[]');
+    check('/api/Messages/send_image', 'c', 403, post: ['to'=>'bob']);
     echo "$checks access checks passed.\n";
 }

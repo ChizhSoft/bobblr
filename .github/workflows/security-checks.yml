@@ -16,12 +16,13 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Configure PHP
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: dom, mbstring, gd, fileinfo, exif, pdo_sqlite
+          extensions: dom, mbstring, gd, fileinfo, exif, pdo_sqlite, pdo_mysql
+          tools: composer:v2
           coverage: none
       - name: PHP syntax checks
         run: |
@@ -32,6 +33,9 @@ jobs:
           php -l Web/public/index.php
           php -l Web/Models/Sessions.php
           php -l Web/Models/Messages.php
+          php -l Web/Models/Notifications.php
+          php -l Web/Presenters/MessagesPresenter.php
+          php -l Web/Presenters/etc/IMPresenter.php
           php -l Web/Models/Inbox.php
           php -l Web/Models/User.php
           php -l Web/Presenters/EmailVerificationPresenter.php
@@ -52,3 +56,15 @@ jobs:
           php tests/security/upload_policy_test.php
           php tests/security/post_html_test.php
           php tests/security/access_test.php
+
+      - name: Browser interface regression tests
+        run: |
+          for file in Web/public/static/js/{main,messages,new_messenger,settings,text_editor}.js tests/security/interface_test.cjs; do
+            node --check "$file"
+          done
+          npm install --prefix "$RUNNER_TEMP/interface" --ignore-scripts --no-audit --no-fund jquery@3.7.1 jsdom@26.1.0
+          NODE_PATH="$RUNNER_TEMP/interface/node_modules" node tests/security/interface_test.cjs
+      - name: MariaDB 10.11 and HTTP integration tests
+        run: |
+          composer install --no-interaction --no-progress --no-plugins --no-scripts
+          python3 tests/security/integration.py

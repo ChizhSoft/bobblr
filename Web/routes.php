@@ -92,7 +92,7 @@ $Router->add("POST", "/api/User/search_users", "member", "", function(){
 	(new Web\Models\User())->search_users($_POST['query'], (int)$_POST['last_id']);
 });
 $Router->add("POST", "/api/User/get_user_by_nickname", "member", "", function(){
-	(new Web\Models\User())->get_user_by_nickname_json($_POST['nickname']);
+	(new Web\Models\User())->get_user_by_nickname_json($_POST['nickname'] ?? null);
 });
 $Router->add("POST", "/api/User/get_user_details", "member", "", function(){
 	(new Web\Models\User())->get_user_by_token_json($GLOBALS['session']->sessionToken);
@@ -122,16 +122,16 @@ $Router->add("POST", "/api/Follow/follow", "member", "", function(){
 	(new Web\Models\Follow())->follow($GLOBALS['session']->sessionToken, (int)$_POST['id']);
 });
 $Router->add("POST", "/api/Messages/send_message", "member", "", function(){
-	(new Web\Models\Messages())->send_message($GLOBALS['session']->sessionToken, (new Web\Models\User())->get_user_by_nickname($_POST['to'])->userID, $_POST['message']);
+	(new Web\Models\Messages())->send_message($GLOBALS['session']->sessionToken, $_POST['to'] ?? null, $_POST['message'] ?? null);
 });
 $Router->add("POST", "/api/Messages/check_is_there_an_unread_msgs", "member", "", function(){
-	(new Web\Models\Messages())->check_is_there_an_unread_msgs($GLOBALS['session']->sessionToken, $_POST['to']);
+	(new Web\Models\Messages())->check_is_there_an_unread_msgs($GLOBALS['session']->sessionToken, $_POST['to'] ?? null);
 });
 $Router->add("POST", "/api/Messages/send_image", "member", "", function(){
-	(new Web\Models\Messages())->send_image($GLOBALS['session']->sessionToken, $_POST['to'], $_FILES['image']);
+	(new Web\Models\Messages())->send_image($GLOBALS['session']->sessionToken, $_POST['to'] ?? null, $_FILES['image'] ?? null);
 });
 $Router->add("POST", "/api/Messages/get_messages", "member", "", function(){
-	(new Web\Models\Messages())->get_messages($GLOBALS['session']->sessionToken, (new Web\Models\User())->get_user_by_nickname($_POST['to'])->userID);
+	(new Web\Models\Messages())->get_messages($GLOBALS['session']->sessionToken, $_POST['to'] ?? null);
 	die;
 });
 $Router->add("POST", "/api/Account/check_logged_in", "public", "", function(){

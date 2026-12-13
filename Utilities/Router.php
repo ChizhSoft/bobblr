@@ -14,7 +14,7 @@ class Router
             die;
         }
         $path = explode('?', $_SERVER['REQUEST_URI'], 2)[0];
-        $api = str_starts_with($path, '/api/') || str_starts_with($path, '/developer/api/');
+        $api = rtrim($path, '/') === '/etc/im' || str_starts_with($path, '/api/') || str_starts_with($path, '/developer/api/');
         if ($url === '/404') {
             if ($api) {
                 Access::deny(404);
