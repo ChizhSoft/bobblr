@@ -61,19 +61,17 @@ function getConvos(){
 }
 
 function openMessages(nickname){
-    $(".main_messages_im").show();
     $.post("/api/User/get_user_by_nickname", {nickname:nickname}, function(data){
+        $(".main_messages_im").show();
         $(".main_messages_im").attr("data-convo", nickname);
         $(".main_messages_im_person_image img").attr("src", data.profileImage);
-        $(".main_messages_im_person_info span").html(data.name);
+        $(".main_messages_im_person_info span").text(data.name);
         $(".main_messages_write_message_element").attr("onclick", `sendMessage('${data.nickname}')`);
         $(".main_messages_write_message_element input[type='file']").attr("onchange", `sendImage(this, '${data.nickname}')`);
         $(".main_messages_write_message_textarea textarea").attr("onkeydown", `sendbyenter('${data.nickname}', event)`);
-    });
-    if(!$(".main_messages").hasClass("opened_im")){
         $(".main_messages").addClass("opened_im");
-    }
-    getMessages(nickname);
+        getMessages(nickname);
+    });
 }
 function deleteMessage(id, delete_msg = false){
     if(delete_msg == false){
@@ -152,22 +150,9 @@ function sendbyenter (nickname, event) {
 function sendMessage(nickname){
     if($(`.main_messages_write_message_textarea textarea`).val().replace(/\s/g,'')){
         if(connection != false){
-            $(".main_messages_im_msgs").append(`<div class="main_messages_im_msg main_messages_im_msg_b_u main_messages_im_msg_sending">
-                    <div class="main_messages_im_msg_itself">
-                        <div>
-                            <span>${$(`.main_messages_write_message_textarea textarea`).val().replace(/<[^>]*>?/gm, '')}</span>
-                        </div>
-                        <div id="datetimestamp">
-                            <small>
-                                ${locale['sending']}
-                            </small>
-                        </div>
-                    </div>
-                </div>`);
-            document.getElementById("MessagesList").scrollTop = document.getElementById("MessagesList").scrollHeight;
             $.post("/api/Messages/send_message", {to:nickname, message:$(`.main_messages_write_message_textarea textarea`).val()}, function(data){
                 if(data.error != null){
-                    zhabbler.addError(`${locale['something_went_wrong']} (details: ${data.error})`);
+                    return zhabbler.addError(locale['something_went_wrong']);
                 }
                 getMessages(nickname);
                 getConvos();
@@ -177,7 +162,7 @@ function sendMessage(nickname){
                         conn.send(JSON.stringify({to:nickname, by:user.nickname}));
                     }
                 });
-            });
+            }).fail(requestFailed);
         }else{
             zhabbler.addError(locale['failed_to_connect_msgs']);
         }
@@ -190,19 +175,6 @@ function sendImage(element, nickname){
     }
     const file = element.files[0];
     if(file){
-        $(".main_messages_im_msgs").append(`<div class="main_messages_im_msg main_messages_im_msg_b_u main_messages_im_msg_sending">
-            <div class="main_messages_im_msg_itself">
-                <div>
-                    <img src="${URL.createObjectURL(file)}">
-                </div>
-                <div id="datetimestamp">
-                    <small>
-                        ${locale['sending']}
-                    </small>
-                </div>
-            </div>
-        </div>`);
-        document.getElementById("MessagesList").scrollTop = document.getElementById("MessagesList").scrollHeight;
         var formData = new FormData();
         formData.append('image', file);
         formData.append('to', nickname);
@@ -215,7 +187,7 @@ function sendImage(element, nickname){
             contentType: false
         }).done(function(data){
             if(data.error != null){
-                zhabbler.addError(`${locale['something_went_wrong']} (details: ${data.error})`);
+                return zhabbler.addError(locale['something_went_wrong']);
             }
             getMessages(nickname);
             getConvos();
@@ -225,9 +197,7 @@ function sendImage(element, nickname){
                     conn.send(JSON.stringify({to:nickname, by:user.nickname}));
                 }
             });
-        }).fail(function(){
-            zhabbler.addError(locale['something_went_wrong']);
-        });
+        }).fail(requestFailed);
     }
 }
 

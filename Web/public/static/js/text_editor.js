@@ -192,9 +192,9 @@ const change_audio_cover = (url, file) => {
         }
         $(`.audio--[data-src="${url}"] .loader`).remove();
         update_audio_data(url);
-    }).fail(function(data){
+    }).fail(function(xhr){
         $(`.audio--[data-src="${url}"] .loader`).remove();
-        zhabbler.addError(locale['something_went_wrong']);
+        requestFailed(xhr);
     });
 }
 const attachFile = (file) => {
@@ -268,9 +268,9 @@ const attachFile = (file) => {
                 $(".audio--:last .loader").remove();
                 update_audio_data(data.url);
             }
-        }).fail(function(data){
+        }).fail(function(xhr){
             $(".audio--:last").remove();
-            zhabbler.addError(locale['something_went_wrong']);
+            requestFailed(xhr);
         });
         return false;
     }
@@ -303,9 +303,9 @@ const attachFile = (file) => {
                 $(".photo--:last .ui__btn__delete").attr("data-src", data.url);
                 $(".photo--:last .loader").remove();
             }
-        }).fail(function(data){
+        }).fail(function(xhr){
             $(".photo--:last").remove();
-            zhabbler.addError(locale['something_went_wrong']);
+            requestFailed(xhr);
         });
     }else if(file.type == 'image/jpeg' || file.type == 'image/jpg' || file.type == 'image/png' || file.type == 'image/bmp'){
         formData.append('image', file);
@@ -326,9 +326,9 @@ const attachFile = (file) => {
                 $(".photo--:last .ui__btn__delete").attr("data-src", data.url);
                 $(".photo--:last .loader").remove();
             }
-        }).fail(function(data){
+        }).fail(function(xhr){
             $(".photo--:last").remove();
-            zhabbler.addError(locale['something_went_wrong']);
+            requestFailed(xhr);
         });
     }else if(file.type.startsWith('video/')){
         $(".loader").addClass("video_loader_perct_zTXP");
@@ -363,9 +363,9 @@ const attachFile = (file) => {
                 $(".video--:last .ui__btn__delete").attr("data-src", data.url);
                 $(".video--:last .video_loader_perct_zTXP").remove();
             }
-        }).fail(function(){
+        }).fail(function(xhr){
             $(".video--:last").remove();
-            zhabbler.addError(locale['something_went_wrong']);
+            requestFailed(xhr);
         });
     }
 }

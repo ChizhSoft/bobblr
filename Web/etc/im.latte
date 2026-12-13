@@ -18,7 +18,7 @@
     <div class="rainbow-loader"></div>
 </div>
 <div class="new_msgr_msgs_wmform">
-    {if (new Web\Models\Messages())->allowed_to_write_msgs($user->token, $profile->userID)}
+    {if (new Web\Models\Messages())->allowed_to_write_msgs($user->token, $profile)}
     <div class="new_msgr_msgs_wmform_input">
         <textarea name="message" id="message" onkeydown="sendbyentermessage({$profile->nickname}, event);" placeholder="{$language['new_message']}"></textarea>
     </div>

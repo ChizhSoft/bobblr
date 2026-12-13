@@ -265,8 +265,13 @@ class Posts
         if($post->zhabBy == $user->userID || $user->admin == 1){
             $srcs = (new Strings())->get_imgs_video_src($post->zhabContent);
             foreach($srcs as $src){
-                if(str_starts_with(parse_url($src)['path'], "/uploads")){
-                    unlink($_SERVER['DOCUMENT_ROOT'].'/Web/public'.parse_url($src)['path']);
+                // Never derive an unlink() target directly from post HTML.
+                $localPath = (new Strings())->get_local_upload_path($src);
+                if ($localPath !== null) {
+                    $filePath = $_SERVER['DOCUMENT_ROOT'].'/Web/public'.$localPath;
+                    if (is_file($filePath)) {
+                        @unlink($filePath);
+                    }
                 }
             }
             $GLOBALS['db']->query("DELETE FROM comments WHERE commentTo = ?", $id);
@@ -289,7 +294,7 @@ class Posts
 
     public function get_draft(int $id): Nette\Database\Row
     {
-        return $GLOBALS['db']->fetch("SELECT * FROM drafts LEFT JOIN users ON userID = draftBy WHERE draftID = ?", $id);
+        return $GLOBALS['db']->fetch("SELECT * FROM drafts LEFT JOIN users ON userID = draftBy WHERE draftID = ? AND draftBy = ?", $id, $GLOBALS['actor']->userID);
     }
 
     public function check_post_existence(string $id): bool
@@ -456,7 +461,7 @@ class Posts
         $user = (new User())->get_user_by_token($token);
         $draft = $this->get_draft($id);
         if($draft->draftBy == $user->userID){
-            $GLOBALS['db']->query("DELETE FROM drafts WHERE draftID = ?", $id);
+            $GLOBALS['db']->query("DELETE FROM drafts WHERE draftID = ? AND draftBy = ?", $id, $GLOBALS['actor']->userID);
         }
     }
 
@@ -636,6 +641,9 @@ class Posts
 
     public function get_popular_image_of_random_tag(): string
     {
+        if (!isset($GLOBALS['actor'])) {
+            return "";
+        }
         $tag = $GLOBALS['db']->fetch("SELECT * FROM tags ORDER BY rand()")->tag;
         return ($GLOBALS['db']->query("SELECT * FROM zhabs LEFT JOIN users ON userID = zhabBy WHERE FIND_IN_SET(?, zhabTags) AND zhabLikes > 0 AND zhabContains != 1 AND reason = ''", $tag)->getRowCount() > 0 ? $this->get_popular_image_of_tag($tag) : "");
     }
@@ -685,6 +693,16 @@ class Posts
         $user = (new User())->get_user_by_token($token);
         $draft = $this->get_draft($id);
         if($draft->draftBy == $user->userID){
+            if (!empty($draft->draftAnsweredTo) && !$GLOBALS['db']->fetch(
+                'SELECT questionID FROM questions WHERE questionUniqueID = ? AND questionTo = ?',
+                $draft->draftAnsweredTo, $user->userID)) {
+                \Utilities\Access::deny(403);
+            }
+            if (!empty($draft->draftRepliedTo) && !$GLOBALS['db']->fetch(
+                'SELECT zhabID FROM zhabs JOIN users ON userID = zhabBy WHERE zhabURLID = ? AND zhabWhoCanRepost = 0 AND activated = 1 AND reason = ?',
+                $draft->draftRepliedTo, '')) {
+                \Utilities\Access::deny(403);
+            }
             $this->delete_draft($token, $id);
             $this->add($post_content, (new Strings())->is_empty($urlid) ? null : $urlid, $contains, $who_comment, $who_repost, $draft->draftRepliedTo, $draft->draftAnsweredTo, $tags);
         }
@@ -824,7 +842,7 @@ class Posts
                             if(isset($reposted))
                                 (new Notifications())->addNotify(2, $this->user->token, $reposted->userID, "/zhab/".$urlid);
                             if(!empty($question) && (new Questions())->check_question_existence($question))
-                                $GLOBALS['db']->query("DELETE FROM inbox WHERE inboxMessage = 'question_asked' AND inboxLinked = ?", $question);
+                                $GLOBALS['db']->query("DELETE FROM inbox WHERE inboxMessage = 'question_asked' AND inboxLinked = ? AND inboxTo = ?", $question, $this->user->userID);
                         }else{
                             $result = ["error" => $this->locale['cannot_use_user_post_id']];
                         }

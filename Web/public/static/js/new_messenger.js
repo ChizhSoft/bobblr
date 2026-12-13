@@ -155,18 +155,22 @@ class Messenger{
             $(".new_msgr_msgs").html('<div class="loader loader_cpa loader_black"><div class="loader_part loader_part_1"></div><div class="loader_part loader_part_2"></div><div class="loader_part loader_part_3"></div></div>');
             $(".new_msgr_msgs").addClass("new_msgr_msgs_opened");
         }
-        $.post('/api/User/get_user_by_nickname', {nickname:nickname}, function(data){
-            if($(`.new_msgr_avatar_whidn[data-nickname="${nickname}"]`).length > 0){
-                $(`.new_msgr_avatar_whidn[data-nickname="${nickname}"]`).remove();
-            }
-            $(".new_msgr_msgs_current").prepend(`<div style="display:none;" class="new_msgr_avatar_whidn" data-nickname="${data.nickname}">
-                <img src="${data.profileImage}/w48-compressed.jpeg" alt="Avatar">
-            </div>`);
-        });
         $.post('/etc/im', {nickname:nickname}, function(data){
             $(".new_msgr_msgs").html(data);
+            // Profile metadata is loaded only after access to the conversation is granted.
+            $.post('/api/User/get_user_by_nickname', {nickname:nickname}, function(data){
+                if($(`.new_msgr_avatar_whidn[data-nickname="${nickname}"]`).length > 0){
+                    $(`.new_msgr_avatar_whidn[data-nickname="${nickname}"]`).remove();
+                }
+                $(".new_msgr_msgs_current").prepend(`<div style="display:none;" class="new_msgr_avatar_whidn" data-nickname="${data.nickname}">
+                    <img src="${data.profileImage}/w48-compressed.jpeg" alt="Avatar">
+                </div>`);
+            });
             messenger.getMessages(nickname);
+        }).fail(function(){
+            $(".new_msgr_msgs").hide().empty();
         });
+
     }
     sendImage(element, nickname){
         if(connection == false){
@@ -175,19 +179,6 @@ class Messenger{
         }
         const file = element.files[0];
         if(file){
-            $(".new_msgr_msgs_list_m_sys_msg").remove();
-            $(".new_msgr_msgs_list_m").append(`<div class="new_msgr_msgs_list_m_msg new_msgr_msgs_list_m_msg_by_us">
-                <div class="new_msgr_msgs_list_m_msg_ioa">
-                    <div class="new_msgr_msgs_list_m_msg_i new_msgr_msgs_list_m_msg_i_image">
-                        <div class="loader loader_cpa loader_cpa_bxzi"><div class="loader_part loader_part_1"></div><div class="loader_part loader_part_2"></div><div class="loader_part loader_part_3"></div></div>
-                        <img src="${URL.createObjectURL(file)}">
-                    </div>
-                    <div class="new_msgr_msgs_list_m_msg_timestamp">
-                        ${locale['sending']}
-                    </div>
-                </div>
-            </div>`);
-            $("#MessagesList").scrollTop($("#MessagesList")[0].scrollHeight);
             var formData = new FormData();
             formData.append('image', file);
             formData.append('to', nickname);
@@ -200,7 +191,7 @@ class Messenger{
                 contentType: false
             }).done(function(data){
                 if(data.error != null){
-                    zhabbler.addError(`${locale['something_went_wrong']} (details: ${data.error})`);
+                    zhabbler.addError(locale['something_went_wrong']);
                 }
                 messenger.getMessages(nickname);
                 $.post("/api/Messages/check_is_there_an_unread_msgs", {to:nickname}, function(data){
@@ -208,43 +199,27 @@ class Messenger{
                         conn.send(JSON.stringify({to:nickname, by:user.nickname}));
                     }
                 });
-            }).fail(function(){
-                zhabbler.addError(locale['something_went_wrong']);
-            });
+            }).fail(requestFailed);
         }
     }
     sendMessage(nickname){
         if($(`.new_msgr_msgs_wmform_input #message`).val().replace(/\s/g,'')){
             if(connection != false){
-                $(".new_msgr_msgs_list_m_sys_msg").remove();
-                $(".new_msgr_msgs_list_m").append(`<div class="new_msgr_msgs_list_m_msg new_msgr_msgs_list_m_msg_by_us"">
-                        <div class="new_msgr_msgs_list_m_msg_ioa">
-                            <div class="new_msgr_msgs_list_m_msg_i" style="opacity: .5;">
-                                <span>${nl2br(htmlspecialchars($(`.new_msgr_msgs_wmform_input #message`).val()), false)}</span>
-                            </div>
-                            <div class="new_msgr_msgs_list_m_msg_timestamp">
-                                ${locale["sending"]}
-                            </div>
-                        </div>
-                    </div>`);
-                $("#MessagesList").scrollTop($("#MessagesList")[0].scrollHeight);
                 $.post("/api/Messages/send_message", {to:nickname, message:$(`.new_msgr_msgs_wmform_input #message`).val()}, function(data){
-                    messenger.getMessages(nickname);
                     if(data.error != null){
-                        zhabbler.addError(`${locale['something_went_wrong']} (details: ${data.error})`);
+                        zhabbler.addError(locale['something_went_wrong']);
                         return false;
                     }
+                    $(`.new_msgr_msgs_wmform_input #message`).val("");
+                    $(".new_msgr_msgs_wmform #message").css("height", "");
+                    $(".new_msgr_msgs_list_m").css("height", "");
+                    messenger.getMessages(nickname);
                     $.post("/api/Messages/check_is_there_an_unread_msgs", {to:nickname}, function(data){
                         if(data.result == 1){
                             conn.send(JSON.stringify({to:nickname, by:user.nickname}));
                         }
                     });
-                }).fail(function(){
-                    zhabbler.addError(locale['something_went_wrong']);
-                });
-                $(`.new_msgr_msgs_wmform_input #message`).val("");
-                $(".new_msgr_msgs_wmform #message").css("height", "");
-                $(".new_msgr_msgs_list_m").css("height", "");
+                }).fail(requestFailed);
             }else{
                 zhabbler.addError(locale['failed_to_connect_msgs']);
             }

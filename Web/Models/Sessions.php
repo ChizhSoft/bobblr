@@ -7,68 +7,57 @@ use Nette;
 #[\AllowDynamicProperties]
 class Sessions
 {
-	public function destroy($session_ident): void
+	public function destroy(): void
 	{
-		$GLOBALS['db']->query("DELETE FROM sessions WHERE sessionIdent = ?", $session_ident);
-	}
-
-	public function check_session(): void
-	{
-		if($GLOBALS['db']->query("SELECT * FROM sessions WHERE sessionIdent = ?", $_COOKIE['zhabbler_session'])->getRowCount() > 0){
-			$session = $GLOBALS['db']->fetch("SELECT * FROM sessions WHERE sessionIdent = ?", $_COOKIE['zhabbler_session']);
-			$user = (new User())->get_user_by_token($session->sessionToken, true);
-			$ip = $_SERVER['REMOTE_ADDR'];
-			$ua = $_SERVER['HTTP_USER_AGENT'];
-			if($session->sessionIP != $ip && $session->sessionUA != $ua){
-				setcookie("zhabbler_session", "", time()-7000000, "/");
-				header("Location: /");
-				die;
-			}
-			if(!empty($user->reason)){
-				setcookie("zhabbler_session", "", time()-7000000, "/");
-				header("Location: /");
-				die;
-			}
-		}else{
-			setcookie("zhabbler_session", "", time()-7000000, "/");
-			header("Location: /");
-			die;
-		}
-	}
-
-	public function check_session_existence(string $session_ident): void
-	{
-		die(json_encode(["exists" => ($GLOBALS['db']->query("SELECT * FROM sessions WHERE sessionIdent = ?", $session_ident)->getRowCount() > 0 ? true : false)]));
+		$this->removeSession((int) $GLOBALS['session']->sessionID);
 	}
 
 	public function get_session(string $session_ident): Nette\Database\Row
 	{
-		return $GLOBALS['db']->fetch("SELECT * FROM sessions WHERE sessionIdent = ?", $session_ident);
+		// Compatibility for presenters. Never look up a second identity.
+		$current = $GLOBALS['session'] ?? null;
+		if (!$current || !hash_equals($current->sessionIdent, $session_ident)) {
+			\Utilities\Access::deny(401);
+		}
+		return $current;
 	}
 
 	public function get_sessions(string $token): array
 	{
-		return $GLOBALS['db']->fetchAll("SELECT * FROM sessions WHERE sessionToken = ?", $token);
+		return $GLOBALS['db']->fetchAll("SELECT sessionID, sessionIP, sessionUA FROM sessions WHERE sessionToken = ? AND sessionExpires > ?", $token, time());
 	}
 
-	public function removeSession(string $ident, string $token): void
+	public function removeSession(int $id): void
 	{
-		$GLOBALS['db']->query("DELETE FROM sessions WHERE sessionIdent = ? AND sessionToken = ?", $ident, $token);
+		$current = $GLOBALS['session'];
+		$db = $GLOBALS['db'];
+		if (!$db->fetch("SELECT sessionID FROM sessions WHERE sessionID = ? AND sessionToken = ?", $id, $current->sessionToken)) {
+			\Utilities\Access::deny(403);
+		}
+		$db->query("DELETE FROM sessions WHERE sessionID = ? AND sessionToken = ?", $id, $current->sessionToken);
+		if ($id === (int) $current->sessionID) {
+			setcookie("zhabbler_session", "", 1, "/");
+		}
 	}
 
 	public function removeSessions(string $token): void
 	{
 		$GLOBALS['db']->query("DELETE FROM sessions WHERE sessionToken = ?", $token);
+		if (($GLOBALS['session']->sessionToken ?? null) === $token) {
+			setcookie("zhabbler_session", "", 1, "/");
+		}
 	}
-	
+
 	public function create(string $token): string
 	{
-		if($GLOBALS['db']->query("SELECT * FROM users WHERE token = ? AND activated = 1 AND reason = ''", $token)->getRowCount() > 0){
+		$users = $GLOBALS['db']->fetchAll("SELECT * FROM users WHERE token = ? LIMIT 2", $token);
+		if($token !== '' && count($users) === 1 && hash_equals($users[0]->token, $token) && \Utilities\Access::active($users[0])){
 			$ip = $_SERVER['REMOTE_ADDR'];
 			$ua = $_SERVER['HTTP_USER_AGENT'];
 			if(!(new Strings())->is_empty($ip) && !(new Strings())->is_empty($ua)){
 				$session_ident = (new Strings())->random_string(128);
 				$GLOBALS['db']->query("INSERT INTO sessions", [
+					"sessionExpires" => time() + 7000000,
 					"sessionIdent" => $session_ident,
 					"sessionIP" => $ip,
 					"sessionUA" => $ua,

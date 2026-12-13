@@ -56,8 +56,8 @@ class Inbox
         $user = (new User())->get_user_by_token($token);
         if($GLOBALS['db']->query("SELECT * FROM inbox WHERE inboxID = ? AND inboxTo = ? ORDER BY inboxID DESC", $id, $user->userID)->getRowCount() > 0){
             $message = $GLOBALS['db']->fetch("SELECT * FROM inbox WHERE inboxID = ? AND inboxTo = ? ORDER BY inboxID DESC", $id, $user->userID);
-            if($message->inboxMessage = 'question_asked' && (new Questions())->check_question_existence($message->inboxLinked)){
-                $GLOBALS['db']->query("DELETE FROM questions WHERE questionUniqueID = ?", $message->inboxLinked);
+            if($message->inboxMessage === 'question_asked' && (new Questions())->check_question_existence($message->inboxLinked)){
+                $GLOBALS['db']->query("DELETE FROM questions WHERE questionUniqueID = ? AND questionTo = ?", $message->inboxLinked, $user->userID);
             }
             $GLOBALS['db']->query("DELETE FROM inbox WHERE inboxID = ? AND inboxTo = ?", $id, $user->userID);
         }
